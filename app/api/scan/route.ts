@@ -107,6 +107,19 @@ function getRegistrableDomain(hostname: string): string {
   return parts.slice(-2).join(".");
 }
 
+function isOfficialBrandDomain(
+  registrableDomain: string,
+  brand: string
+): boolean {
+  return (
+    registrableDomain === brand + ".com" ||
+    registrableDomain === brand + ".co.uk" ||
+    registrableDomain === brand + ".org" ||
+    registrableDomain === brand + ".io" ||
+    registrableDomain === brand + ".vercel.app"
+  );
+}
+
 async function lookupDomainAgeDays(
   registrableDomain: string
 ): Promise<{ ageDays: number | null; createdDate: string | null }> {
@@ -176,6 +189,9 @@ export async function POST(req: NextRequest) {
     }
 
     const hostname = parsed.hostname.toLowerCase();
+    const pathnameAndQuery = decodeURIComponent(
+      (parsed.pathname + parsed.search).toLowerCase()
+    );
     const registrableDomain = getRegistrableDomain(hostname);
     const indicators: ThreatIndicator[] = [];
     let riskPoints = 0;
@@ -213,44 +229,60 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3. Brand Impersonation / Typosquatting
+    // 3. Brand Impersonation / Typosquatting (Hostname + URL Pathname)
     const normalizedHost = normalizeHomoglyphs(hostname);
     const domainBase = registrableDomain.split(".")[0] || "";
     const normalizedBase = normalizeHomoglyphs(domainBase);
+    const normalizedPath = normalizeHomoglyphs(pathnameAndQuery);
 
-    const matchedBrand = PROTECTED_BRANDS.find((brand) => {
-      const exactOfficial =
-        registrableDomain === brand + ".com" ||
-        registrableDomain === brand + ".co.uk" ||
-        registrableDomain === brand + ".org" ||
-        registrableDomain === brand + ".io" ||
-        registrableDomain === brand + ".vercel.app";
-      if (exactOfficial) return false;
+    const hostMatchedBrand = PROTECTED_BRANDS.find((brand) => {
+      if (isOfficialBrandDomain(registrableDomain, brand)) return false;
       return normalizedHost.includes(brand) || normalizedBase.includes(brand);
     });
 
-    if (matchedBrand) {
+    const pathMatchedBrand = PROTECTED_BRANDS.find((brand) => {
+      if (isOfficialBrandDomain(registrableDomain, brand)) return false;
+      return normalizedPath.includes(brand);
+    });
+
+    if (hostMatchedBrand) {
       riskPoints += 45;
       indicators.push({
-        rule: "Brand Impersonation / Lookalike Domain",
+        rule: "Host Brand Impersonation / Lookalike Domain",
         severity: "CRITICAL",
         detail:
           "Hostname mimics '" +
-          matchedBrand +
+          hostMatchedBrand +
           "' (" +
           hostname +
           ") without matching the official registrable domain.",
       });
-    } else {
+    }
+
+    if (pathMatchedBrand) {
+      riskPoints += 35;
       indicators.push({
-        rule: "Brand Spoofing Check",
-        severity: "PASS",
+        rule: "URL Path Brand Spoofing ('/" + pathMatchedBrand + "')",
+        severity: "CRITICAL",
         detail:
-          "No deceptive brand typosquatting or character substitution detected.",
+          "URL path references protected brand '" +
+          pathMatchedBrand +
+          "' while hosted on an unrelated domain (" +
+          registrableDomain +
+          ")—common on compromised sites.",
       });
     }
 
-    // 4. Suspicious TLD & Phishing Lure Keywords
+    if (!hostMatchedBrand && !pathMatchedBrand) {
+      indicators.push({
+        rule: "Host & Path Brand Spoofing Check",
+        severity: "PASS",
+        detail:
+          "No deceptive brand typosquatting or character substitution detected in hostname or URL path.",
+      });
+    }
+
+    // 4. Suspicious TLD & Phishing Lure Keywords (Hostname + Pathname)
     const matchedTld = SUSPICIOUS_TLDS.find((tld) => hostname.endsWith(tld));
     if (matchedTld) {
       riskPoints += 20;
@@ -262,17 +294,41 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const foundLures = LURE_KEYWORDS.filter((kw) => hostname.includes(kw));
+    const hostLures = LURE_KEYWORDS.filter((kw) => hostname.includes(kw));
     const subdomainDepth = hostname.split(".").length - 2;
-    if (foundLures.length >= 2 || (foundLures.length >= 1 && subdomainDepth >= 2)) {
+    if (hostLures.length >= 2 || (hostLures.length >= 1 && subdomainDepth >= 2)) {
       riskPoints += 25;
       indicators.push({
         rule: "Credential-Lure Subdomain Pattern",
         severity: "HIGH",
         detail:
-          "Combines multiple urgency/login keywords (" +
-          foundLures.join(", ") +
+          "Combines urgency/login keywords (" +
+          hostLures.join(", ") +
           ") across nested subdomains.",
+      });
+    }
+
+    const pathLures = LURE_KEYWORDS.filter((kw) =>
+      pathnameAndQuery.includes(kw)
+    );
+    const isAnyOfficialBrand = PROTECTED_BRANDS.some((b) =>
+      isOfficialBrandDomain(registrableDomain, b)
+    );
+
+    if (
+      !isAnyOfficialBrand &&
+      (pathLures.length >= 2 || (pathLures.length >= 1 && Boolean(pathMatchedBrand)))
+    ) {
+      riskPoints += 25;
+      indicators.push({
+        rule: "Phishing Lure Keywords in URL Path",
+        severity: "HIGH",
+        detail:
+          "URL path contains credential-harvesting keywords (" +
+          pathLures.join(", ") +
+          ") inside '" +
+          parsed.pathname +
+          "'.",
       });
     }
 
@@ -385,13 +441,20 @@ export async function POST(req: NextRequest) {
         htmlSample.includes("cc-number") ||
         htmlSample.includes("cvv");
 
-      if (hasPasswordField && (matchedBrand || matchedTld || !isHttps)) {
+      if (
+        hasPasswordField &&
+        (hostMatchedBrand ||
+          pathMatchedBrand ||
+          matchedTld ||
+          pathLures.length >= 2 ||
+          !isHttps)
+      ) {
         riskPoints += 30;
         indicators.push({
           rule: "High-Risk Credential Harvesting Form",
           severity: "CRITICAL",
           detail:
-            "Live HTML contains a password input field on a domain exhibiting spoofing or unencrypted risk signals.",
+            "Live HTML contains a password input field on a URL exhibiting spoofing, path lure, or unencrypted risk signals.",
         });
       } else if (hasCardField && !isHttps) {
         riskPoints += 35;
