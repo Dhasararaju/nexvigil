@@ -110,7 +110,6 @@ export default function HomePage() {
           id="telemetry"
           className="mx-auto mt-16 max-w-5xl rounded-2xl border border-slate-800/90 bg-slate-950/80 p-3 shadow-[0_25px_90px_rgba(0,0,0,0.75)] backdrop-blur-xl"
         >
-          {/* Browser Window Top Bar */}
           <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <span className="h-3 w-3 rounded-full bg-rose-500/80" />
@@ -125,7 +124,6 @@ export default function HomePage() {
             </span>
           </div>
 
-          {/* Live Metrics Preview Strip */}
           <div className="grid grid-cols-2 gap-3 p-4 text-left sm:grid-cols-4">
             <div className="rounded-xl border border-slate-800/90 bg-slate-900/60 p-4">
               <p className="text-xs font-medium text-slate-400">Active Threats</p>
@@ -176,7 +174,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Simulated Live Alert Feed Row */}
           <div className="mx-4 mb-3 flex flex-col items-start justify-between gap-2 rounded-xl border border-cyan-500/20 bg-cyan-950/20 px-4 py-3 text-left sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
               <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-300">
@@ -256,7 +253,7 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="relative z-10 border-t border-slate-800/80 bg-slate-950/60 py-8">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-6 text-xs text-slate-500 sm:flex-row">
-          <p>© {new Date().getFullYear()} NexVigil Security Operations Platform.</p>
+          <p>© 2026 NexVigil Security Operations Platform.</p>
           <div className="flex items-center gap-6">
             <Link href="/login" className="hover:text-cyan-400">
               Analyst Portal
