@@ -1,299 +1,474 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
-function getSeverityBadge(severity: string) {
-  if (severity === "Critical") {
-    return "bg-red-500/15 text-red-400 border border-red-500/20";
-  }
-  if (severity === "High") {
-    return "bg-amber-500/15 text-amber-400 border border-amber-500/20";
-  }
-  if (severity === "Medium") {
-    return "bg-cyan-500/15 text-cyan-400 border border-cyan-500/20";
-  }
-  return "bg-slate-700/40 text-slate-300 border border-slate-600/30";
-}
+type Timeframe = "24H" | "7D" | "30D";
 
-export default function DashboardPage() {
-  const kpiCards = [
+const VECTOR_DATA: Record<
+  Timeframe,
+  { label: string; mitre: string; count: number; percent: number; color: string }[]
+> = {
+  "24H": [
     {
-      title: "Active Threats",
-      value: "08",
-      subtitle: "2 Critical, 6 Medium severity",
-      badge: "+2 last 24h",
-      badgeStyle: "bg-red-500/10 text-red-400 border-red-500/20",
-      valueColor: "text-red-400",
-      borderHover: "hover:border-red-500/40",
-      dotColor: "bg-red-400",
+      label: "Brute Force & Credential Stuffing",
+      mitre: "T1110",
+      count: 642,
+      percent: 78,
+      color: "from-cyan-400 to-blue-500",
     },
     {
-      title: "Protected Endpoints",
-      value: "124",
-      subtitle: "122 Online • 2 Awaiting patch",
-      badge: "98.4% Healthy",
-      badgeStyle: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
-      valueColor: "text-cyan-400",
-      borderHover: "hover:border-cyan-500/40",
-      dotColor: "bg-cyan-400",
+      label: "Malicious Payload & Ransomware Dropper",
+      mitre: "T1204",
+      count: 288,
+      percent: 46,
+      color: "from-rose-500 to-amber-500",
     },
     {
-      title: "Blocked Intrusions",
-      value: "1,284",
-      subtitle: "Automated firewall & EDR mitigation",
-      badge: "+18.4% vs last wk",
-      badgeStyle: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-      valueColor: "text-emerald-400",
-      borderHover: "hover:border-emerald-500/40",
-      dotColor: "bg-emerald-400",
+      label: "Anomalous Lateral SMB/RDP Movement",
+      mitre: "T1021",
+      count: 214,
+      percent: 34,
+      color: "from-purple-400 to-indigo-500",
     },
     {
-      title: "Security Posture",
-      value: "96%",
-      subtitle: "ISO 27001 & SOC2 aligned",
-      badge: "Optimal",
-      badgeStyle: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-      valueColor: "text-purple-400",
-      borderHover: "hover:border-purple-500/40",
-      dotColor: "bg-purple-400",
+      label: "DNS Tunneling & C2 Beaconing",
+      mitre: "T1071",
+      count: 140,
+      percent: 22,
+      color: "from-emerald-400 to-teal-500",
     },
-  ];
+  ],
+  "7D": [
+    {
+      label: "Brute Force & Credential Stuffing",
+      mitre: "T1110",
+      count: 4190,
+      percent: 84,
+      color: "from-cyan-400 to-blue-500",
+    },
+    {
+      label: "Malicious Payload & Ransomware Dropper",
+      mitre: "T1204",
+      count: 1820,
+      percent: 54,
+      color: "from-rose-500 to-amber-500",
+    },
+    {
+      label: "Anomalous Lateral SMB/RDP Movement",
+      mitre: "T1021",
+      count: 1105,
+      percent: 38,
+      color: "from-purple-400 to-indigo-500",
+    },
+    {
+      label: "DNS Tunneling & C2 Beaconing",
+      mitre: "T1071",
+      count: 790,
+      percent: 27,
+      color: "from-emerald-400 to-teal-500",
+    },
+  ],
+  "30D": [
+    {
+      label: "Brute Force & Credential Stuffing",
+      mitre: "T1110",
+      count: 16840,
+      percent: 89,
+      color: "from-cyan-400 to-blue-500",
+    },
+    {
+      label: "Malicious Payload & Ransomware Dropper",
+      mitre: "T1204",
+      count: 7420,
+      percent: 61,
+      color: "from-rose-500 to-amber-500",
+    },
+    {
+      label: "Anomalous Lateral SMB/RDP Movement",
+      mitre: "T1021",
+      count: 4310,
+      percent: 42,
+      color: "from-purple-400 to-indigo-500",
+    },
+    {
+      label: "DNS Tunneling & C2 Beaconing",
+      mitre: "T1071",
+      count: 2980,
+      percent: 31,
+      color: "from-emerald-400 to-teal-500",
+    },
+  ],
+};
 
-  const attackVectors = [
-    { name: "Brute Force & Credential Stuffing", count: 542, percent: 78, color: "bg-cyan-400" },
-    { name: "Malicious Payload & Ransomware", count: 318, percent: 54, color: "bg-purple-400" },
-    { name: "SQLi & Web Application Exploits", count: 264, percent: 42, color: "bg-emerald-400" },
-    { name: "Anomalous Outbound Exfiltration", count: 160, percent: 26, color: "bg-amber-400" },
-  ];
+const INITIAL_EVENTS = [
+  {
+    id: "EVT-9041",
+    time: "08:42:19 UTC",
+    severity: "CRITICAL",
+    host: "prod-db-replica-03",
+    detail: "Blocked outbound C2 beacon to 185.220.101.44:443",
+  },
+  {
+    id: "EVT-9040",
+    time: "08:41:54 UTC",
+    severity: "HIGH",
+    host: "eu-west-gw-02",
+    detail: "Auto-mitigated 140/sec SSH brute-force burst via firewall rule #412",
+  },
+  {
+    id: "EVT-9039",
+    time: "08:41:12 UTC",
+    severity: "INFO",
+    host: "eng-macbook-087",
+    detail: "EDR kernel sensor v4.2.0 heartbeat verified (latency 11ms)",
+  },
+];
 
-  const liveEvents = [
-    {
-      id: "INC-2094",
-      threat: "SSH Brute-Force Surge Mitigated",
-      vector: "T1110 • Credential Access",
-      target: "prod-auth-node-01",
-      severity: "Critical",
-      time: "2 mins ago",
-    },
-    {
-      id: "INC-2093",
-      threat: "Unverified PowerShell Execution Blocked",
-      vector: "T1059 • Execution",
-      target: "fin-workstation-14",
-      severity: "High",
-      time: "14 mins ago",
-    },
-    {
-      id: "INC-2092",
-      threat: "Expired TLS 1.2 Cipher Handshake Rejected",
-      vector: "Protocol Hardening",
-      target: "api-gateway-eu-west",
-      severity: "Medium",
-      time: "41 mins ago",
-    },
-    {
-      id: "INC-2091",
-      threat: "Suspicious Port Scan from External ASN",
-      vector: "T1046 • Network Discovery",
-      target: "edge-firewall-02",
-      severity: "Low",
-      time: "1 hr ago",
-    },
-  ];
+const INCOMING_POOL = [
+  {
+    severity: "HIGH",
+    host: "auth-proxy-01",
+    detail: "Token replay anomaly blocked for suspended service principal",
+  },
+  {
+    severity: "INFO",
+    host: "k8s-worker-node-14",
+    detail: "Container image signature verified against SHA-256 policy",
+  },
+  {
+    severity: "CRITICAL",
+    host: "fin-workstation-19",
+    detail: "Suspicious PowerShell encoded command quarantined by EDR",
+  },
+  {
+    severity: "INFO",
+    host: "uk-edge-waf-01",
+    detail: "SQL injection payload dropped at Layer-7 ingress",
+  },
+];
+
+export default function DashboardOverviewPage() {
+  const [timeframe, setTimeframe] = useState<Timeframe>("24H");
+  const [streamPaused, setStreamPaused] = useState(false);
+  const [blockedCount, setBlockedCount] = useState(1284);
+  const [events, setEvents] = useState(INITIAL_EVENTS);
+  const [exported, setExported] = useState(false);
+
+  // Live Simulated Telemetry Stream
+  useEffect(() => {
+    if (streamPaused) return;
+    const interval = setInterval(() => {
+      const sample =
+        INCOMING_POOL[Math.floor(Math.random() * INCOMING_POOL.length)];
+      const now = new Date().toISOString().slice(11, 19) + " UTC";
+      const nextId = EVT-${Math.floor(9042 + Math.random() * 900)};
+
+      setBlockedCount((prev) => prev + Math.floor(Math.random() * 3) + 1);
+      setEvents((prev) => [
+        { id: nextId, time: now, ...sample },
+        ...prev.slice(0, 4),
+      ]);
+    }, 3500);
+
+    return () => clearInterval(interval);
+  }, [streamPaused]);
+
+  const handleExportBrief = () => {
+    setExported(true);
+    setTimeout(() => setExported(false), 2500);
+  };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-slate-800/80 pb-6">
+    <div className="min-h-screen bg-[#040812] p-6 text-slate-100 lg:p-8">
+      {/* Top Header */}
+      <div className="flex flex-col justify-between gap-4 border-b border-slate-800/80 pb-6 md:flex-row md:items-center">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-cyan-400">
-            <span>NexVigil</span>
-            <span className="text-slate-600">{"/"}</span>
-            <span>Security Operations Centre</span>
-          </div>
-          <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-white">
+          <p className="font-mono text-xs font-semibold uppercase tracking-widest text-cyan-400">
+            NEXVIGIL / SECURITY OPERATIONS CENTRE
+          </p>
+          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">
             Command Overview
           </h1>
           <p className="mt-1 text-sm text-slate-400">
-            Continuous threat detection, endpoint telemetry, and automated incident response.
+            Continuous threat detection, endpoint telemetry, and automated
+            incident response.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-medium text-emerald-300">
-            <span className="h-2 w-2 animate-ping rounded-full bg-emerald-400" />
-            Live Telemetry Stream
-          </span>
-          <Link
-            href="/dashboard/reports"
-            className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/50 hover:text-white"
+          <button
+            onClick={() => setStreamPaused((p) => !p)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
+              streamPaused
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                : "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+            }`}
           >
-            Export Audit Brief
-          </Link>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                streamPaused ? "bg-amber-400" : "animate-pulse bg-emerald-400"
+              }`}
+            />
+            {streamPaused ? "Stream Paused (Resume)" : "Live Telemetry Stream"}
+          </button>
+
+          <button
+            onClick={handleExportBrief}
+            className="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-cyan-400 hover:text-cyan-300"
+          >
+            {exported ? "✓ Executive Brief Exported" : "Export Audit Brief"}
+          </button>
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {kpiCards.map((card) => (
-          <div
-            key={card.title}
-            className={"group rounded-2xl border border-slate-800/90 bg-slate-900/60 p-6 backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-900 " + card.borderHover}
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium text-slate-400">{card.title}</p>
-              <span className={"h-2 w-2 rounded-full " + card.dotColor} />
-            </div>
-
-            <div className="mt-4 flex items-baseline justify-between gap-2">
-              <p className={"text-4xl font-bold tracking-tight " + card.valueColor}>
-                {card.value}
-              </p>
-              <span className={"rounded-full border px-2.5 py-0.5 text-[11px] font-medium " + card.badgeStyle}>
-                {card.badge}
-              </span>
-            </div>
-
-            <p className="mt-3 text-xs text-slate-500">{card.subtitle}</p>
-
-            {card.title === "Security Posture" && (
-              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                <div className="h-full w-[96%] rounded-full bg-gradient-to-r from-cyan-400 to-purple-500" />
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <section className="flex flex-col justify-between rounded-2xl border border-slate-800/90 bg-gradient-to-br from-slate-900 via-slate-900 to-red-950/25 p-6">
-              <div>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-white">Threat Monitoring</h2>
-                  <span className="rounded-md border border-red-500/20 bg-red-500/10 px-2.5 py-1 text-[11px] font-semibold text-red-400">
-                    Action Required
-                  </span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                  Triage active intrusion alerts, inspect behavioral anomalies, and isolate compromised hosts.
-                </p>
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold text-red-400">08 Active Threats</span>
-                  <span className="text-xs text-slate-500">• 2 high priority</span>
-                </div>
-              </div>
-
-              <div className="mt-6">
-                <Link
-                  href="/dashboard/threats"
-                  className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:bg-cyan-400"
-                >
-                  Launch Threat Console →
-                </Link>
-              </div>
-            </section>
-
-            <section className="flex flex-col justify-between rounded-2xl border border-slate-800/90 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/25 p-6">
-              <div>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-white">Device Management</h2>
-                  <span className="rounded-md border border-cyan-500/20 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-400">
-                    98.4% Coverage
-                  </span>
-                </div>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                  Enforce endpoint firewall policies, verify EDR agent heartbeats, and deploy security patches.
-                </p>
-                <div className="mt-5 flex items-baseline gap-2">
-                  <span className="text-2xl font-bold text-cyan-400">124 Endpoints</span>
-                  <span className="text-xs text-slate-500">• 2 pending reboot</span>
-                </div>
-              </div>
-
-              <div className="mt-6">
-                <Link
-                  href="/dashboard/devices"
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-cyan-500/50 hover:bg-slate-800"
-                >
-                  Manage Fleet →
-                </Link>
-              </div>
-            </section>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-6">
+      {/* Top 4 KPI Metric Cards */}
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-5 backdrop-blur-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">Mitigated Attack Vectors</h2>
-            <span className="text-xs text-slate-400">Last 7 days</span>
+            <span className="text-xs font-medium text-slate-400">
+              Active Threats
+            </span>
+            <span className="h-2 w-2 rounded-full bg-rose-500" />
           </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Distribution of blocked threats by technique
+          <div className="mt-3 flex items-baseline gap-3">
+            <span className="text-3xl font-extrabold text-rose-400">08</span>
+            <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300">
+              +2 last 24h
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            2 Critical, 6 Medium severity
           </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-5 backdrop-blur-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">
+              Protected Endpoints
+            </span>
+            <span className="h-2 w-2 rounded-full bg-cyan-400" />
+          </div>
+          <div className="mt-3 flex items-baseline gap-3">
+            <span className="text-3xl font-extrabold text-cyan-400">124</span>
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+              98.4% Healthy
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            122 Online • 2 Awaiting patch
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-5 backdrop-blur-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">
+              Blocked Intrusions
+            </span>
+            <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          </div>
+          <div className="mt-3 flex items-baseline gap-3">
+            <span className="text-3xl font-extrabold text-emerald-400">
+              {blockedCount.toLocaleString()}
+            </span>
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+              +18.4% vs last wk
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            Automated firewall &amp; EDR mitigation
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-5 backdrop-blur-sm">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-400">
+              Security Posture
+            </span>
+            <span className="h-2 w-2 rounded-full bg-indigo-400" />
+          </div>
+          <div className="mt-3 flex items-baseline gap-3">
+            <span className="text-3xl font-extrabold text-indigo-400">96%</span>
+            <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-300">
+              Optimal
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            ISO 27001 &amp; SOC 2 aligned
+          </p>
+        </div>
+      </div>
+
+      {/* Middle Row: Interactive Mitigated Attack Vectors + Live Telemetry Feed */}
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* Interactive Attack Vector Chart (7 columns) */}
+        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-6 xl:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-white">
+                Mitigated Attack Vectors
+              </h2>
+              <p className="text-xs text-slate-400">
+                Distribution of blocked threats mapped to MITRE ATT&amp;CK
+              </p>
+            </div>
+
+            {/* Interactive Timeframe Selector */}
+            <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950 p-1">
+              {(["24H", "7D", "30D"] as Timeframe[]).map((tf) => (
+                <button
+                  key={tf}
+                  onClick={() => setTimeframe(tf)}
+                  className={`rounded-lg px-3 py-1 font-mono text-xs font-semibold transition ${
+                    timeframe === tf
+                      ? "bg-cyan-400 text-slate-950"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {tf}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="mt-6 space-y-5">
-            {attackVectors.map((item) => (
-              <div key={item.name}>
+            {VECTOR_DATA[timeframe].map((item) => (
+              <div key={item.mitre}>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-300">{item.name}</span>
-                  <span className="font-mono font-semibold text-slate-200">{item.count}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] text-cyan-300">
+                      {item.mitre}
+                    </span>
+                    <span className="font-medium text-slate-200">
+                      {item.label}
+                    </span>
+                  </div>
+                  <span className="font-mono font-bold text-slate-300">
+                    {item.count.toLocaleString()}
+                  </span>
                 </div>
-                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+
+                <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-950">
                   <div
-                    className={"h-full rounded-full " + item.color}
-                    style={{ width: item.percent + "%" }}
+                    style={{ width: ${item.percent}% }}
+                    className={h-full rounded-full bg-gradient-to-r ${item.color} transition-all duration-500}
                   />
                 </div>
               </div>
             ))}
           </div>
         </div>
+
+        {/* Live Telemetry Event Feed (5 columns) */}
+        <div className="rounded-2xl border border-slate-800/90 bg-slate-900/60 p-6 xl:col-span-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-white">
+                Real-Time Sensor Feed
+              </h2>
+              <p className="text-xs text-slate-400">
+                Streaming EDR &amp; edge firewall telemetry
+              </p>
+            </div>
+            <Link
+              href="/dashboard/threats"
+              className="text-xs font-semibold text-cyan-400 hover:text-cyan-300"
+            >
+              View All →
+            </Link>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {events.map((evt) => (
+              <div
+                key={evt.id}
+                className="rounded-xl border border-slate-800/90 bg-slate-950/80 p-3.5 transition hover:border-slate-700"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`rounded px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        evt.severity === "CRITICAL"
+                          ? "bg-rose-500/20 text-rose-300"
+                          : evt.severity === "HIGH"
+                          ? "bg-amber-500/20 text-amber-300"
+                          : "bg-cyan-500/15 text-cyan-300"
+                      }`}
+                    >
+                      {evt.severity}
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-slate-300">
+                      {evt.host}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-500">
+                    {evt.time}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+                  {evt.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="mt-8 rounded-2xl border border-slate-800/90 bg-slate-900/60 p-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Live Security Incident Feed</h2>
-            <p className="text-xs text-slate-400">
-              Real-time detections mapped to MITRE ATT&amp;CK framework
-            </p>
+      {/* Bottom Module Quick-Access Cards */}
+      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Link
+          href="/dashboard/threats"
+          className="group rounded-2xl border border-slate-800/90 bg-slate-900/50 p-5 transition hover:border-rose-400/50 hover:bg-slate-900"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-white group-hover:text-rose-300">
+              Threat Monitoring
+            </h3>
+            <span className="rounded bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+              Action Required
+            </span>
           </div>
-          <Link
-            href="/dashboard/threats"
-            className="text-xs font-semibold text-cyan-400 hover:text-cyan-300"
-          >
-            View All Incidents →
-          </Link>
-        </div>
+          <p className="mt-2 text-xs text-slate-400">
+            Triage active intrusion alerts, inspect behavioral anomalies, and
+            isolate compromised hosts.
+          </p>
+        </Link>
 
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
-              <tr>
-                <th className="pb-3 font-semibold">Incident ID</th>
-                <th className="pb-3 font-semibold">Detection Event</th>
-                <th className="pb-3 font-semibold">MITRE Vector</th>
-                <th className="pb-3 font-semibold">Target Asset</th>
-                <th className="pb-3 font-semibold">Severity</th>
-                <th className="pb-3 text-right font-semibold">Detected</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/60">
-              {liveEvents.map((ev) => (
-                <tr key={ev.id} className="transition hover:bg-slate-800/40">
-                  <td className="py-3.5 font-mono text-xs font-medium text-cyan-400">{ev.id}</td>
-                  <td className="py-3.5 font-medium text-slate-200">{ev.threat}</td>
-                  <td className="py-3.5 font-mono text-xs text-slate-400">{ev.vector}</td>
-                  <td className="py-3.5 font-mono text-xs text-slate-300">{ev.target}</td>
-                  <td className="py-3.5">
-                    <span className={"inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium " + getSeverityBadge(ev.severity)}>
-                      {ev.severity}
-                    </span>
-                  </td>
-                  <td className="py-3.5 text-right text-xs text-slate-400">{ev.time}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Link
+          href="/dashboard/devices"
+          className="group rounded-2xl border border-slate-800/90 bg-slate-900/50 p-5 transition hover:border-cyan-400/50 hover:bg-slate-900"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-white group-hover:text-cyan-300">
+              Device Management
+            </h3>
+            <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+              98.4% Coverage
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-slate-400">
+            Enforce endpoint firewall policies, verify EDR agent heartbeats, and
+            deploy security patches.
+          </p>
+        </Link>
+
+        <Link
+          href="/dashboard/reports"
+          className="group rounded-2xl border border-slate-800/90 bg-slate-900/50 p-5 transition hover:border-indigo-400/50 hover:bg-slate-900"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-white group-hover:text-indigo-300">
+              Security Reports
+            </h3>
+            <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
+              Audit Ready
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-slate-400">
+            Download ISO 27001 / SOC 2 compliance briefs and automated executive
+            incident timelines.
+          </p>
+        </Link>
       </div>
     </div>
   );
