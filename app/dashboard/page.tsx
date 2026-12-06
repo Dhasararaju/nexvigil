@@ -162,7 +162,7 @@ export default function DashboardOverviewPage() {
       const sample =
         INCOMING_POOL[Math.floor(Math.random() * INCOMING_POOL.length)];
       const now = new Date().toISOString().slice(11, 19) + " UTC";
-      const nextId = EVT-${Math.floor(9042 + Math.random() * 900)};
+      const nextId = "EVT-" + Math.floor(9042 + Math.random() * 900);
 
       setBlockedCount((prev) => prev + Math.floor(Math.random() * 3) + 1);
       setEvents((prev) => [
@@ -350,8 +350,8 @@ export default function DashboardOverviewPage() {
 
                 <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-950">
                   <div
-                    style={{ width: ${item.percent}% }}
-                    className={h-full rounded-full bg-gradient-to-r ${item.color} transition-all duration-500}
+                    style={{ width: item.percent + "%" }}
+                    className={"h-full rounded-full bg-gradient-to-r" + item.color + "transition-all duration-500"}
                   />
                 </div>
               </div>
