@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 const NAV_ITEMS = [
   { label: "Overview", href: "/dashboard" },
@@ -17,12 +17,10 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
 
   async function handleSignOut() {
     await fetch("/api/auth/login", { method: "DELETE" }).catch(() => {});
-    router.push("/login");
-    router.refresh();
+    window.location.assign("/login");
   }
 
   return (

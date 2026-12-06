@@ -173,7 +173,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Enterprise Defense Architecture Cards */}
+      {/* Clickable Enterprise Defense Architecture Cards */}
       <section id="capabilities" className="mx-auto max-w-6xl px-6 py-16">
         <div className="text-center">
           <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-cyan-400">

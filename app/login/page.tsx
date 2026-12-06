@@ -1,148 +1,206 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 
+const TEST_ACCOUNTS = [
+  {
+    label: "Lead Admin (NexVigil)",
+    email: "admin@nexvigil.io",
+    passphrase: "NexVigil#2026!Lead",
+    mfaCode: "739204",
+  },
+  {
+    label: "Company A (Acme Corp)",
+    email: "analyst@acme-corp.com",
+    passphrase: "AcmeShield#2026",
+    mfaCode: "518492",
+  },
+  {
+    label: "Company B (FinTech UK)",
+    email: "audit@fintech-uk.co.uk",
+    passphrase: "FinTechGuard#2026",
+    mfaCode: "604183",
+  },
+];
+
 export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("soc@nexvigil.io");
-  const [passphrase, setPassphrase] = useState("••••••••••••");
-  const [mfaToken, setMfaToken] = useState("482910");
-  const [status, setStatus] = useState<"idle" | "verifying" | "granted">("idle");
+  const [email, setEmail] = useState("admin@nexvigil.io");
+  const [passphrase, setPassphrase] = useState("NexVigil#2026!Lead");
+  const [mfaCode, setMfaCode] = useState("739204");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  const handleAuthenticate = (e: React.FormEvent) => {
+  useEffect(() => {
+    fetch("/api/auth/login", { method: "DELETE" }).catch(() => {});
+  }, []);
+
+  function applyAccount(acc: (typeof TEST_ACCOUNTS)[number]) {
+    setEmail(acc.email);
+    setPassphrase(acc.passphrase);
+    setMfaCode(acc.mfaCode);
+    setError(null);
+  }
+
+  async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    if (status !== "idle") return;
+    setLoading(true);
+    setError(null);
 
-    setStatus("verifying");
-    setTimeout(() => {
-      setStatus("granted");
-      setTimeout(() => {
-        router.push("/dashboard");
-      }, 650);
-    }, 900);
-  };
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email, passphrase, mfaCode }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Authentication rejected.");
+        setLoading(false);
+        return;
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const nextPath = params.get("next");
+      const target =
+        nextPath && nextPath.startsWith("/dashboard") ? nextPath : "/dashboard";
+
+      window.location.assign(target);
+    } catch {
+      setError("Network error contacting Zero-Trust Gateway.");
+      setLoading(false);
+    }
+  }
 
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#040812] px-4 text-slate-100 selection:bg-cyan-400/30">
-      {/* Cyber Grid & Ambient Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#0f172a_1px,transparent_1px),linear-gradient(to_bottom,#0f172a_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] [mask-image:radial-gradient(ellipse_70%_65%_at_50%_50%,#000_60%,transparent_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 h-[420px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-500/15 blur-[130px]"
-      />
-
-      {/* Top Back Navigation */}
-      <div className="relative z-10 mb-6 flex w-full max-w-md items-center justify-between text-xs text-slate-400">
+    <div
+      className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#040812] px-4 text-slate-100"
+      style={{
+        backgroundImage:
+          "linear-gradient(to right, rgba(34,211,238,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(34,211,238,0.06) 1px, transparent 1px)",
+        backgroundSize: "40px 40px",
+      }}
+    >
+      <div className="relative z-10 mb-5 flex w-full max-w-md items-center justify-between text-xs">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 transition hover:text-cyan-400"
+          className="font-semibold text-slate-300 transition hover:text-cyan-300"
         >
           ← Back to NexVigil
         </Link>
-        <span className="inline-flex items-center gap-1.5 font-mono text-emerald-400">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+        <span className="flex items-center gap-2 font-mono text-[11px] font-bold tracking-wider text-emerald-400">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
           ZERO-TRUST GATEWAY
         </span>
       </div>
 
-      {/* Authentication Card */}
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-800/90 bg-slate-950/85 p-8 shadow-[0_25px_80px_rgba(0,0,0,0.85)] backdrop-blur-xl">
-        {/* Card Header */}
+      <div className="relative z-10 w-full max-w-md rounded-2xl border border-cyan-400/25 bg-[#070f24]/95 p-8 shadow-[0_0_50px_rgba(6,182,212,0.12)] backdrop-blur-md">
         <div className="flex items-center justify-between">
-          <span className="rounded-full border border-cyan-400/30 bg-cyan-950/50 px-3 py-1 font-mono text-[11px] font-medium text-cyan-300">
+          <span className="rounded-full border border-cyan-400/40 bg-cyan-400/15 px-3.5 py-1 font-mono text-[10px] font-extrabold tracking-wider text-cyan-300">
             SOC ANALYST AUTH
           </span>
-          <span className="font-mono text-xs text-slate-500">TLS 1.3 / AES-256</span>
+          <span className="font-mono text-[11px] font-semibold text-slate-400">
+            TLS 1.3 <span className="text-slate-600">/</span>{" "}
+            <span className="text-cyan-400">AES-256</span>
+          </span>
         </div>
 
-        <h1 className="mt-5 text-2xl font-bold tracking-tight text-white">
+        <h1 className="mt-6 text-2xl font-extrabold tracking-tight text-white">
           Sign in to Command Centre
         </h1>
-        <p className="mt-1.5 text-sm text-slate-400">
-          Verify your operator credentials and hardware MFA token to establish an
-          encrypted telemetry session.
+        <p className="mt-2 text-xs leading-relaxed text-slate-400">
+          Verify your operator credentials and hardware MFA token to establish
+          an encrypted telemetry session.
         </p>
 
-        <form onSubmit={handleAuthenticate} className="mt-7 space-y-5">
-          {/* Operator Email */}
+        <div className="mt-5">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Select Operator / Company Profile
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {TEST_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.email}
+                type="button"
+                onClick={() => applyAccount(acc)}
+                className={
+                  "rounded-lg border px-2.5 py-1 font-mono text-[10px] font-semibold transition " +
+                  (email === acc.email
+                    ? "border-cyan-400 bg-cyan-400/15 text-cyan-300"
+                    : "border-slate-800 bg-[#0b1736] text-slate-400 hover:border-slate-700 hover:text-white")
+                }
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <form onSubmit={handleLogin} className="mt-5 space-y-4">
           <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-slate-400">
-              Operator Email
+            <label className="block font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300">
+              OPERATOR EMAIL
             </label>
             <input
               type="email"
-              required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-900/90 px-4 py-3 text-sm text-white outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
+              required
+              className="mt-1.5 w-full rounded-xl border border-slate-700/80 bg-[#0b1736] px-4 py-2.5 text-sm text-white outline-none transition focus:border-cyan-400"
             />
           </div>
 
-          {/* Access Passphrase */}
           <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-slate-400">
-              Access Passphrase
+            <label className="block font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300">
+              ACCESS PASSPHRASE
             </label>
             <input
               type="password"
-              required
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-900/90 px-4 py-3 text-sm text-white outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
+              required
+              className="mt-1.5 w-full rounded-xl border border-slate-700/80 bg-[#0b1736] px-4 py-2.5 text-sm text-white outline-none transition focus:border-cyan-400"
             />
           </div>
 
-          {/* Hardware MFA Token */}
           <div>
             <div className="flex items-center justify-between">
-              <label className="block text-xs font-medium uppercase tracking-wider text-slate-400">
-                6-Digit Hardware MFA Token
+              <label className="block font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300">
+                6-DIGIT HARDWARE MFA TOKEN
               </label>
-              <span className="font-mono text-[11px] text-cyan-400">
+              <span className="font-mono text-[10px] font-semibold text-cyan-400">
                 YubiKey / TOTP
               </span>
             </div>
             <input
               type="text"
-              required
               maxLength={6}
-              value={mfaToken}
-              onChange={(e) => setMfaToken(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-900/90 px-4 py-3 font-mono text-base tracking-[0.35em] text-cyan-300 outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20"
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value)}
+              required
+              className="mt-1.5 w-full rounded-xl border border-slate-700/80 bg-[#0b1736] px-4 py-2.5 font-mono text-sm tracking-[0.25em] text-white outline-none transition focus:border-cyan-400"
             />
           </div>
 
-          {/* Submit Button with Live Verification States */}
+          {error && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-300">
+              {error}
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={status !== "idle"}
-            className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold transition ${
-              status === "granted"
-                ? "bg-emerald-400 text-slate-950 shadow-[0_0_30px_rgba(52,211,153,0.45)]"
-                : "bg-gradient-to-r from-cyan-400 to-teal-300 text-slate-950 shadow-[0_0_25px_rgba(34,211,238,0.35)] hover:brightness-110"
-            }`}
+            disabled={loading}
+            className="mt-2 w-full rounded-xl bg-gradient-to-r from-cyan-400 to-teal-300 py-3.5 text-xs font-extrabold tracking-wide text-slate-950 shadow-[0_0_25px_rgba(34,211,238,0.35)] transition hover:brightness-110 disabled:opacity-60"
           >
-            {status === "idle" && "Authenticate & Enter SOC →"}
-            {status === "verifying" && (
-              <>
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-950 border-t-transparent" />
-                Verifying Hardware Token...
-              </>
-            )}
-            {status === "granted" && "✓ Identity Verified — Launching Console..."}
+            {loading
+              ? "Verifying Zero-Trust Session..."
+              : "Authenticate & Enter SOC →"}
           </button>
         </form>
       </div>
-
-      {/* Security Audit Footer */}
-      <p className="relative z-10 mt-6 text-center font-mono text-[11px] text-slate-500">
-        Authorized NexVigil Security Personnel Only • All sessions audited
-      </p>
-    </main>
+    </div>
   );
 }

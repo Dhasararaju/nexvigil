@@ -10,16 +10,13 @@ interface OperatorAccount {
 }
 
 function getApprovedOperators(): OperatorAccount[] {
-  // Optional production override via Vercel Env Var (JSON array of accounts)
   if (process.env.NEXVIGIL_OPERATORS_JSON) {
     try {
       const parsed = JSON.parse(process.env.NEXVIGIL_OPERATORS_JSON);
       if (Array.isArray(parsed) && parsed.length > 0) {
         return parsed;
       }
-    } catch {
-      // Fall back to default accounts if JSON is malformed
-    }
+    } catch {}
   }
 
   return [
@@ -79,7 +76,7 @@ export async function POST(req: NextRequest) {
 
     if (!matched) {
       return NextResponse.json(
-        { error: "Invalid credentials or MFA token. Access denied by Zero-Trust Gateway." },
+        { error: "Invalid credentials or MFA token. Access denied." },
         { status: 401 }
       );
     }
@@ -90,7 +87,7 @@ export async function POST(req: NextRequest) {
       email: matched.email,
       role: matched.role,
       organization: matched.organization,
-      exp: Date.now() + 1000 * 60 * 60 * 12, // 12-hour session
+      exp: Date.now() + 1000 * 60 * 60 * 12,
     });
 
     const token = signSessionToken(sessionPayload, secret);
