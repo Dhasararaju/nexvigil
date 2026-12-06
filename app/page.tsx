@@ -1,79 +1,92 @@
-export default function Home() {
+import Link from "next/link";
+
+export default function HomePage() {
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
-      <nav className="flex items-center justify-between px-8 py-6">
-        <h1 className="text-3xl font-bold text-cyan-400">
+    <main className="min-h-screen bg-[#060b14] text-white flex flex-col justify-between">
+      {/* Top Navbar */}
+      <header className="flex items-center justify-between px-8 py-6 border-b border-slate-800/80">
+        <div className="text-2xl font-bold tracking-tight text-cyan-400">
           NexVigil
-        </h1>
-
-        <div className="hidden gap-8 md:flex">
-          <a href="#" className="hover:text-cyan-400">Home</a>
-          <a href="#features" className="hover:text-cyan-400">Features</a>
-          <a href="#about" className="hover:text-cyan-400">About</a>
         </div>
-
-        <button className="rounded-lg bg-cyan-400 px-5 py-2 font-bold text-slate-950">
+        <nav className="hidden md:flex items-center gap-8 text-sm text-slate-300">
+          <a href="#features" className="hover:text-cyan-400 transition">
+            Features
+          </a>
+          <Link href="/dashboard" className="hover:text-cyan-400 transition">
+            SOC Dashboard
+          </Link>
+        </nav>
+        <Link
+          href="/login"
+          className="px-5 py-2.5 rounded-lg bg-cyan-400 text-slate-950 font-semibold text-sm hover:bg-cyan-300 transition"
+        >
           Get Started
-        </button>
-      </nav>
+        </Link>
+      </header>
 
-      <section className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
-        <p className="mb-6 rounded-full border border-cyan-400/40 px-5 py-2 text-cyan-300">
+      {/* Hero Section */}
+      <section className="max-w-4xl mx-auto px-6 py-20 text-center">
+        <span className="inline-block px-4 py-1.5 mb-6 text-xs font-medium tracking-wider uppercase rounded-full border border-cyan-400/40 text-cyan-300 bg-cyan-950/30">
           Next Generation Digital Security
+        </span>
+        <h1 className="text-5xl md:text-6xl font-extrabold tracking-tight leading-tight">
+          Stay Ahead. <br />
+          <span className="text-cyan-400">Stay Protected.</span>
+        </h1>
+        <p className="mt-6 text-lg text-slate-300 max-w-2xl mx-auto">
+          Welcome to NexVigil. Discover a smarter way to monitor, protect, and
+          manage your digital infrastructure in real time.
         </p>
 
-        <h2 className="max-w-4xl text-5xl font-extrabold md:text-7xl">
-          Stay Ahead.
-          <span className="block text-cyan-400">
-            Stay Protected.
-          </span>
-        </h2>
-
-        <p className="mt-6 max-w-2xl text-lg text-slate-400">
-          Welcome to NexVigil. Discover a smarter way to
-          monitor, protect and manage your digital world.
-        </p>
-
-        <div className="mt-9 flex flex-wrap justify-center gap-4">
-          <button className="rounded-lg bg-cyan-400 px-7 py-3 font-bold text-slate-950">
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+          <Link
+            href="/login"
+            className="px-7 py-3.5 rounded-lg bg-cyan-400 text-slate-950 font-semibold hover:bg-cyan-300 transition"
+          >
             Explore NexVigil
-          </button>
-
-          <button className="rounded-lg border border-slate-600 px-7 py-3">
-            Learn More
-          </button>
+          </Link>
+          <Link
+            href="/dashboard"
+            className="px-7 py-3.5 rounded-lg border border-slate-700 text-slate-200 font-semibold hover:border-cyan-400 hover:text-cyan-300 transition"
+          >
+            Open SOC Console
+          </Link>
         </div>
       </section>
 
-      <section id="features" className="grid gap-6 px-8 pb-20 md:grid-cols-3">
-        {[
-          {
-            title: "Real-Time Monitoring",
-            description: "Stay informed with continuous digital visibility."
-          },
-          {
-            title: "Smart Protection",
-            description: "Identify potential risks and security concerns."
-          },
-          {
-            title: "Advanced Insights",
-            description: "Make smarter decisions with useful information."
-          }
-        ].map((feature) => (
-          <div key={feature.title} className="rounded-2xl border border-slate-800 bg-slate-900 p-7">
-            <h3 className="mb-3 text-xl font-bold text-cyan-400">
-              {feature.title}
-            </h3>
-            <p className="text-slate-400">
-              {feature.description}
-            </p>
-          </div>
-        ))}
+      {/* Feature Cards */}
+      <section
+        id="features"
+        className="max-w-6xl mx-auto px-6 pb-20 grid grid-cols-1 md:grid-cols-3 gap-6"
+      >
+        <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800">
+          <h3 className="text-lg font-semibold text-cyan-400">
+            Real-Time Monitoring
+          </h3>
+          <p className="mt-2 text-sm text-slate-400">
+            Stay informed with continuous endpoint telemetry and live threat
+            visibility.
+          </p>
+        </div>
+        <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800">
+          <h3 className="text-lg font-semibold text-cyan-400">
+            Smart Protection
+          </h3>
+          <p className="mt-2 text-sm text-slate-400">
+            Identify potential risks, triage active intrusions, and isolate
+            compromised hosts.
+          </p>
+        </div>
+        <div className="p-6 rounded-xl bg-slate-900/70 border border-slate-800">
+          <h3 className="text-lg font-semibold text-cyan-400">
+            Advanced Insights
+          </h3>
+          <p className="mt-2 text-sm text-slate-400">
+            Generate executive compliance reports and enforce endpoint security
+            policies.
+          </p>
+        </div>
       </section>
-
-      <footer id="about" className="border-t border-slate-800 py-7 text-center text-slate-500">
-        © 2026 NexVigil. All rights reserved.
-      </footer>
     </main>
   );
 }
