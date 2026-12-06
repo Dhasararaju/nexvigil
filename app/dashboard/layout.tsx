@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 const NAV_ITEMS = [
   { label: "Overview", href: "/dashboard" },
@@ -17,6 +17,13 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  async function handleSignOut() {
+    await fetch("/api/auth/login", { method: "DELETE" }).catch(() => {});
+    router.push("/login");
+    router.refresh();
+  }
 
   return (
     <div className="flex min-h-screen bg-[#040812] text-slate-100">
@@ -67,12 +74,13 @@ export default function DashboardLayout({
         </div>
 
         <div className="space-y-2 border-t border-slate-800/80 pt-4">
-          <Link
-            href="/login"
+          <button
+            type="button"
+            onClick={handleSignOut}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-2.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-400/20"
           >
             <span>← Back to Login</span>
-          </Link>
+          </button>
           <Link
             href="/"
             className="flex w-full items-center justify-center rounded-xl px-3.5 py-2 text-[11px] font-medium text-slate-400 transition hover:bg-slate-900 hover:text-white"
